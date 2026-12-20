@@ -53,10 +53,29 @@ tests.integration(path.join(__dirname, '..'), {
                         maxBlock: 32,
                     },
                 });
+                // objects of a version before 0.4.0 with German names
+                await harness.objects.setObjectAsync('siemens-power.0.Verbrauch.Bezug_Vormonat', {
+                    type: 'state',
+                    common: {
+                        name: 'Bezug im Vormonat',
+                        type: 'number',
+                        role: 'value',
+                        read: true,
+                        write: false,
+                        unit: 'kWh',
+                    },
+                    native: {},
+                });
                 await harness.startAdapterAndWait();
                 await new Promise(r => setTimeout(r, 6_000));
                 const ns = 'siemens-power.0.';
                 const get = async id => (await harness.states.getStateAsync(ns + id))?.val;
+                // German names of the old version are translated at start
+                {
+                    const o = await harness.objects.getObjectAsync('siemens-power.0.Verbrauch.Bezug_Vormonat');
+                    assert.strictEqual(o.common.name.en, 'Import previous month');
+                    assert.strictEqual(o.common.name.de !== undefined, true);
+                }
                 assert.strictEqual(await get('info.connection'), true);
                 assert.ok((await get('info.responseMsMax')) >= 0, 'response time state');
                 assert.strictEqual(await get('Spannung.L1_N'), 231.5);

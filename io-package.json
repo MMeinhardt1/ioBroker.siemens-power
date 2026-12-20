@@ -172,7 +172,19 @@
       "_id": "info",
       "type": "channel",
       "common": {
-        "name": "Information"
+        "name": {
+          "en": "Information",
+          "de": "Information",
+          "ru": "Информация",
+          "pt": "Informação",
+          "nl": "Informatie",
+          "fr": "Informations",
+          "it": "Informazioni",
+          "es": "Información",
+          "pl": "Informacje",
+          "uk": "Інформація",
+          "zh-cn": "信息"
+        }
       },
       "native": {}
     },
@@ -181,7 +193,19 @@
       "type": "state",
       "common": {
         "role": "indicator.connected",
-        "name": "Verbindung zum Zähler",
+        "name": {
+          "en": "Connection to the meter",
+          "de": "Verbindung zum Zähler",
+          "ru": "Соединение со счётчиком",
+          "pt": "Ligação ao contador",
+          "nl": "Verbinding met de meter",
+          "fr": "Connexion au compteur",
+          "it": "Connessione al contatore",
+          "es": "Conexión con el contador",
+          "pl": "Połączenie z licznikiem",
+          "uk": "З'єднання з лічильником",
+          "zh-cn": "与电表的连接"
+        },
         "type": "boolean",
         "read": true,
         "write": false,
