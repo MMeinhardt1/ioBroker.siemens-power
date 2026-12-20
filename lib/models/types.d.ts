@@ -1,19 +1,20 @@
-// Typen fuer die Modell-Definitionen (nur fuer den Typecheck, keine Laufzeitwirkung)
+// Types of the model definitions (type check only, no effect at runtime)
 
 export type RegType = 'U16' | 'S16' | 'U32' | 'S32';
 
 export interface RegisterDef {
-    /** Protokolladresse (0-basiert, so wie sie auf dem Bus gesendet wird) */
+    /** protocol address (0-based, as sent on the bus) */
     addr: number;
     key: string;
     type: RegType;
     factor?: number;
     unit?: string;
-    /** Ziel-Datenpunkt (relativ zur Instanz) */
+    /** target state (relative to the instance) */
     state: string;
+    /** English name, translated via lib/names.json */
     name: string;
     role: string;
-    /** Zaehlerstand (fuer die Tages-/Monats-/Jahreswerte) */
+    /** meter reading (for the daily/monthly/yearly values) */
     counter?: 'import' | 'export';
     group?: 'live' | 'settings';
     desc?: string;
@@ -24,10 +25,10 @@ export interface ModelDef {
     label: string;
     manufacturer: string;
     registers: RegisterDef[];
-    /** Adressen, die das Geraet ablehnt */
+    /** addresses the device rejects */
     invalidAddresses: number[];
-    /** groesste Anzahl Register je Anfrage, die das Geraet verarbeitet */
+    /** largest number of registers per request the device handles */
     maxBlock: number;
-    /** Luecken bis zu dieser Groesse duerfen mitgelesen werden (Geraet liefert dort 0) */
+    /** gaps up to this size may be read along (the device returns 0 there) */
     maxGap: number;
 }

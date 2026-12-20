@@ -2,7 +2,7 @@
 
 /*
  * ioBroker.siemens-power
- * Siemens SENTRON 7KT PAC1600 Energiezaehler ueber Modbus (RTU ueber TCP, Modbus TCP oder RS-485).
+ * Siemens SENTRON 7KT PAC1600 energy meter via Modbus (RTU over TCP, Modbus TCP or RS-485).
  */
 
 const utils = require('@iobroker/adapter-core');
@@ -10,6 +10,20 @@ const ModbusConnection = require('./lib/modbus');
 const { buildBlocks, decode } = require('./lib/decoder');
 const { getModel } = require('./lib/models');
 const { Statistics } = require('./lib/statistics');
+const { translateName } = require('./lib/i18n');
+
+/** English names of the folders (IDs stay German for compatibility) */
+const FOLDER_NAMES = /** @type {Record<string, string>} */ ({
+    Spannung: 'Voltage',
+    Strom: 'Current',
+    Leistung: 'Power',
+    Leistungsfaktor: 'Power factor',
+    Netz: 'Grid',
+    Energie: 'Energy',
+    'Energie.Teil': 'Partial counters',
+    Verbrauch: 'Consumption',
+    'Verbrauch.Intern': 'Internal',
+});
 
 /**
  * Check an IPv4 address or host name (same rule as the validator in admin/jsonConfig.json).
@@ -28,11 +42,11 @@ const STAT_TICK_MS = 60_000;
 const RECONNECT_AFTER_FAILURES = 3;
 
 /**
- * Adapter fuer Siemens-7KT-Energiezaehler.
+ * Adapter for Siemens 7KT energy meters.
  */
 class Siemens7kt extends utils.Adapter {
     /**
-     * @param {Partial<utils.AdapterOptions>} [options] - Adapter-Optionen
+     * @param {Partial<utils.AdapterOptions>} [options] - adapter options
      */
     constructor(options) {
         super({ ...options, name: 'siemens-power' });
@@ -45,6 +59,8 @@ class Siemens7kt extends utils.Adapter {
         this._stopped = false;
         this._pollTimer = null;
         this._tickTimer = null;
+        /** blocks whose last read failed (to log a recurring error only once at warn level) */
+        this._blockErrors = new Set();
         /** @type {Set<number>} */
         this._invalid = new Set();
         this._last = new Map();
@@ -57,7 +73,7 @@ class Siemens7kt extends utils.Adapter {
     }
 
     /**
-     * Adapter gestartet.
+     * The adapter has started.
      */
     async onReady() {
         const cfg = this.config;
@@ -69,7 +85,7 @@ class Siemens7kt extends utils.Adapter {
         await this.setStateAsync('info.connection', { val: false, ack: true });
         this.model = getModel(cfg.model);
         if (!this.model) {
-            this.log.error(`Unbekanntes Modell "${cfg.model}" – bitte in der Instanz-Konfiguration wählen`);
+            this.log.error(`Unknown model "${cfg.model}" - please select a model in the instance settings`);
             return;
         }
         if (cfg.connectionType !== 'serial' && !isValidHost(cfg.host)) {
@@ -80,7 +96,7 @@ class Siemens7kt extends utils.Adapter {
             );
             return;
         }
-        this.log.info(`Modell: ${this.model.label}`);
+        this.log.info(`Model: ${this.model.label}`);
         this.model.invalidAddresses.forEach(a => this._invalid.add(a));
 
         await this._createObjects();
@@ -109,25 +125,25 @@ class Siemens7kt extends utils.Adapter {
     }
 
     /**
-     * Datenpunkte fuer alle Register anlegen.
+     * Create the states for all registers.
      */
     async _createObjects() {
         for (const reg of this.model.registers) {
             await this._ensureObject(
                 reg.state,
                 { name: reg.name, type: 'number', role: reg.role, unit: reg.unit, read: true, write: false },
-                { register: reg.addr, handbuch: reg.addr + 1 },
+                { register: reg.addr, manualAddress: reg.addr + 1 },
             );
         }
         const info = [
-            ['info.model', 'Gewähltes Modell', 'string', 'info.name'],
-            ['info.requests', 'Modbus-Anfragen seit Start', 'number', 'value'],
-            ['info.timeouts', 'Ausgebliebene Antworten seit Start', 'number', 'value'],
-            ['info.retriesOk', 'Davon im zweiten Versuch beantwortet', 'number', 'value'],
-            ['info.failures', 'Anfragen ohne Antwort (auch nach Wiederholung)', 'number', 'value'],
-            ['info.lastTimeout', 'Zeitpunkt der letzten ausgebliebenen Antwort', 'number', 'date'],
-            ['info.cycleMs', 'Dauer des letzten Abfragezyklus', 'number', 'value'],
-            ['info.responseMsMax', 'Längste Antwortzeit im letzten Abfragezyklus', 'number', 'value'],
+            ['info.model', 'Selected model', 'string', 'info.name'],
+            ['info.requests', 'Modbus requests since start', 'number', 'value'],
+            ['info.timeouts', 'Missing answers since start', 'number', 'value'],
+            ['info.retriesOk', 'Of these answered on the second attempt', 'number', 'value'],
+            ['info.failures', 'Requests without answer (even after retry)', 'number', 'value'],
+            ['info.lastTimeout', 'Time of the last missing answer', 'number', 'date'],
+            ['info.cycleMs', 'Duration of the last poll cycle', 'number', 'value'],
+            ['info.responseMsMax', 'Longest response time in the last poll cycle', 'number', 'value'],
         ];
         for (const [id, name, type, role] of info) {
             await this._ensureObject(id, {
@@ -143,7 +159,7 @@ class Siemens7kt extends utils.Adapter {
     }
 
     /**
-     * Objekt (und fehlende Ordner darueber) anlegen bzw. aktualisieren – je ID nur einmal pro Start.
+     * Create or update an object (and missing folders above it), once per ID and start.
      *
      * @param {string} id - relative ID
      * @param {Partial<ioBroker.StateCommon>} common - common
@@ -161,13 +177,16 @@ class Siemens7kt extends utils.Adapter {
                         continue;
                     }
                     this._objects.set(`#${fid}`, Promise.resolve());
-                    await this.setObjectNotExistsAsync(fid, {
+                    await this.extendObjectAsync(fid, {
                         type: 'folder',
-                        common: { name: parts[i - 1] },
+                        common: { name: translateName(FOLDER_NAMES[fid] || parts[i - 1]) },
                         native: {},
                     });
                 }
                 const c = { ...common };
+                if (c.name !== undefined) {
+                    c.name = translateName(c.name);
+                }
                 if (!c.unit) {
                     delete c.unit;
                 }
@@ -183,11 +202,11 @@ class Siemens7kt extends utils.Adapter {
     }
 
     /**
-     * Berechneten Wert schreiben (Objekt bei Bedarf anlegen), nur bei Aenderung.
+     * Write a calculated value (creating the object if needed), only when it changed.
      *
      * @param {string} rel - relative ID
-     * @param {ioBroker.StateValue} val - Wert
-     * @param {{ name: string, unit?: string, role?: string }} meta - Beschreibung
+     * @param {ioBroker.StateValue} val - value
+     * @param {{ name: string, unit?: string, role?: string }} meta - description
      */
     _put(rel, val, meta) {
         if (this._last.get(rel) === val) {
@@ -204,14 +223,14 @@ class Siemens7kt extends utils.Adapter {
             write: false,
         })
             .then(() => this.setStateAsync(rel, { val, ack: true }))
-            .catch(e => this.log.warn(`Datenpunkt ${rel}: ${e.message}`));
+            .catch(e => this.log.warn(`State ${rel}: ${e.message}`));
     }
 
     /**
-     * Wert eines vorhandenen Datenpunkts schreiben, nur bei Aenderung.
+     * Write the value of an existing state, only when it changed.
      *
      * @param {string} rel - relative ID
-     * @param {ioBroker.StateValue} val - Wert
+     * @param {ioBroker.StateValue} val - value
      */
     _set(rel, val) {
         if (this._last.get(rel) === val) {
@@ -219,11 +238,11 @@ class Siemens7kt extends utils.Adapter {
         }
         this._last.set(rel, val);
         this._changed++;
-        this.setStateAsync(rel, { val, ack: true }).catch(e => this.log.warn(`Datenpunkt ${rel}: ${e.message}`));
+        this.setStateAsync(rel, { val, ack: true }).catch(e => this.log.warn(`State ${rel}: ${e.message}`));
     }
 
     /**
-     * Startwerte der Verbrauchsstatistik aus den eigenen Datenpunkten lesen.
+     * Read the start values of the consumption statistics from the own states.
      */
     async _restoreStatistics() {
         try {
@@ -237,12 +256,12 @@ class Siemens7kt extends utils.Adapter {
             }
             this.stats.restore(rel);
         } catch (e) {
-            this.log.warn(`Verbrauchswerte konnten nicht wiederhergestellt werden: ${e.message}`);
+            this.log.warn(`Could not restore the consumption values: ${e.message}`);
         }
     }
 
     /**
-     * Verbinden und Abfrage starten (bei Fehler erneut nach 30 s).
+     * Connect and start polling (retry after 30 s on errors).
      */
     async _connectAndPoll() {
         if (this._stopped) {
@@ -255,7 +274,7 @@ class Siemens7kt extends utils.Adapter {
         await this.setStateAsync('info.connection', { val: ok, ack: true });
         if (ok) {
             this.log.info(
-                `Verbunden mit ${this.config.connectionType === 'serial' ? this.config.serialPort : `${this.config.host}:${this.config.port}`}`,
+                `Connected to ${this.config.connectionType === 'serial' ? this.config.serialPort : `${this.config.host}:${this.config.port}`}`,
             );
             this._poll();
         } else {
@@ -264,7 +283,7 @@ class Siemens7kt extends utils.Adapter {
     }
 
     /**
-     * Ein Abfragezyklus.
+     * One poll cycle.
      */
     async _poll() {
         if (this._stopped) {
@@ -308,7 +327,7 @@ class Siemens7kt extends utils.Adapter {
         this._set('info.cycleMs', Date.now() - t0);
 
         if (!this.modbus.connected || this.modbus.stats.consecutiveFailures >= RECONNECT_AFTER_FAILURES) {
-            this.log.warn(`Zähler antwortet nicht (${s.consecutiveFailures} Anfragen ohne Antwort) – verbinde neu`);
+            this.log.warn(`Meter does not answer (${s.consecutiveFailures} requests without answer) - reconnecting`);
             await this.setStateAsync('info.connection', { val: false, ack: true });
             await this.modbus.disconnect();
             this._pollTimer = this.setTimeout(() => this._connectAndPoll(), 5_000);
@@ -318,14 +337,15 @@ class Siemens7kt extends utils.Adapter {
     }
 
     /**
-     * Einen Block lesen; bei "Illegal Data Address" einzeln lesen und abgelehnte Adressen merken.
+     * Read a block; on "Illegal Data Address" read the registers one by one and remember rejected addresses.
      *
-     * @param {{ start: number, qty: number, regs: import('./lib/models/types').RegisterDef[] }} b - Block
-     * @returns {Promise<boolean>} true, wenn alle Register gelesen wurden
+     * @param {{ start: number, qty: number, regs: import('./lib/models/types').RegisterDef[] }} b - block
+     * @returns {Promise<boolean>} true if all registers were read
      */
     async _readBlock(b) {
         try {
             const data = await this.modbus.readHolding(b.start, b.qty);
+            this._blockErrors.delete(`${b.start}-${b.start + b.qty - 1}`);
             if (this.config.logRawValues) {
                 this.log.debug(`Raw ${b.start}-${b.start + b.qty - 1}: ${data.join(' ')}`);
             }
@@ -341,7 +361,7 @@ class Siemens7kt extends utils.Adapter {
             return true;
         } catch (err) {
             if (err.kind === 'illegal' && b.regs.length > 1) {
-                this.log.info(`Block ${b.start}-${b.start + b.qty - 1} abgelehnt – lese einzeln`);
+                this.log.info(`Block ${b.start}-${b.start + b.qty - 1} rejected - reading registers one by one`);
                 let all = true;
                 for (const reg of b.regs) {
                     all = (await this._readBlock({ start: reg.addr, qty: 2, regs: [reg] })) && all;
@@ -351,21 +371,27 @@ class Siemens7kt extends utils.Adapter {
             if (err.kind === 'illegal') {
                 this._invalid.add(b.regs[0].addr);
                 this.log.warn(
-                    `Register ${b.regs[0].addr} (${b.regs[0].key}) wird vom Zähler abgelehnt und nicht mehr gelesen`,
+                    `Register ${b.regs[0].addr} (${b.regs[0].key}) is rejected by the meter and will no longer be read`,
                 );
                 return false;
             }
             if (err.kind === 'timeout') {
-                this.log.debug(`Block ${b.start}-${b.start + b.qty - 1}: keine Antwort`);
+                this.log.debug(`Block ${b.start}-${b.start + b.qty - 1}: no answer`);
             } else {
-                this.log.warn(`Block ${b.start}-${b.start + b.qty - 1}: ${err.message}`);
+                const key = `${b.start}-${b.start + b.qty - 1}`;
+                if (this._blockErrors.has(key)) {
+                    this.log.debug(`Block ${key}: ${err.message}`);
+                } else {
+                    this._blockErrors.add(key);
+                    this.log.warn(`Block ${key}: ${err.message} (repeated errors are logged at debug level)`);
+                }
             }
             return false;
         }
     }
 
     /**
-     * @param {() => void} callback - Rueckruf
+     * @param {() => void} callback - callback
      */
     async onUnload(callback) {
         this._stopped = true;
@@ -381,9 +407,10 @@ class Siemens7kt extends utils.Adapter {
             }
             await this.setStateAsync('info.connection', { val: false, ack: true });
         } catch {
-            // ignorieren
+            // ignore
+        } finally {
+            callback();
         }
-        callback();
     }
 }
 

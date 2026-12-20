@@ -3,7 +3,8 @@
   "version": "0.3.0",
   "description": "ioBroker adapter for Siemens 7KT PAC1600 energy meters (7KT1666) via Modbus RTU/TCP",
   "author": {
-    "name": "MMeinhardt1"
+    "name": "MMeinhardt1",
+    "email": "github.meinhardt@icloud.com"
   },
   "homepage": "https://github.com/MMeinhardt1/ioBroker.siemens-power",
   "license": "MIT",

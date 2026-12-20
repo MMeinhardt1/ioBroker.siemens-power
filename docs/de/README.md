@@ -1,8 +1,8 @@
-![Logo](admin/siemens-power.png)
+![Logo](../../admin/siemens-power.png)
 
 # ioBroker.siemens-power
 
-**[English version](README.md)**
+**[English version](../../README.md)** · Changelog: siehe [README](../../README.md#changelog)
 
 Adapter für Siemens-SENTRON-Energiezähler der Reihe 7KT PAC1600 über Modbus: direkt per RS-485, per Modbus TCP oder als RTU-Telegramme über TCP (z. B. ESP32-Bridge mit `stream_server`).
 
@@ -38,7 +38,7 @@ Bleibt eine Antwort aus, wird die Anfrage wiederholt, ohne die Verbindung zu tre
 
 ## Umzug vom Modbus-Adapter
 
-Das Skript `tools/migration_von_modbus.js` überträgt die InfluxDB-Einstellungen mit denselben Aliasen von `modbus.0.holdingRegisters.*` auf die neuen Datenpunkte. Grafana läuft dadurch unverändert weiter.
+Das Skript `tools/migrate-from-modbus.js` überträgt die InfluxDB-Einstellungen mit denselben Aliasen von `modbus.0.holdingRegisters.*` auf die neuen Datenpunkte. Grafana läuft dadurch unverändert weiter.
 
 ## Fehlersuche
 
@@ -57,35 +57,6 @@ iob url https://github.com/MMeinhardt1/ioBroker.siemens-power
 iob add siemens-power
 ```
 
-## Changelog
+## Lizenz
 
-### 0.3.0 (2026-12-19)
-
-- Die Wartezeit zwischen Modbus-Anfragen nutzt jetzt `delay()` des Adapters
-- Entwicklung: Tests zusätzlich mit Node.js 26; `@alcalzone/release-script-plugin-license` 5.2.2; Dependabot-Konfiguration ergänzt
-
-### 0.2.2 (2026-12-11)
-
-- Mit js-controller 8.0 getestet (Integrationstests laufen mit 8.0.x durch)
-- Entwicklung: `@iobroker/testing` auf 6.3.4 aktualisiert, das js-controller 8 unterstützt
-
-### 0.2.1 (2026-11-17)
-
-- Übersetzungen der Admin-Oberfläche und der Texte in `io-package.json` für alle unterstützten Sprachen
-
-### 0.2.0 (2026-11-16)
-
-- Adapter von `siemens-7kt1666` in `siemens-power` umbenannt (Repository `ioBroker.siemens-power`); Datenpunkte heißen jetzt `siemens-power.0.*`
-- Ausführliches Debug-Log: Antwortzeit jeder Anfrage, eine Zusammenfassung je Abfragezyklus, optional die Rohwerte der Register (neue Option _Rohwerte der Register ins Log schreiben_)
-- Neuer Datenpunkt `info.responseMsMax` (längste Antwortzeit im letzten Abfragezyklus)
-- IP-Adresse / Hostname wird in der Admin-Oberfläche geprüft (ungültig = nicht speicherbar) und beim Start bereinigt (z. B. ein Komma am Ende)
-- Neue Instanzen werden deaktiviert angelegt und starten erst nach der Konfiguration
-- Für jede neue Version wird automatisch ein GitHub-Release mit diesen Notizen angelegt (keine Veröffentlichung auf npm)
-
-### 0.1.0 (2026-11-15)
-
-- Erstveröffentlichung: Siemens 7KT1666, Verbrauch je Tag/Monat/Jahr
-
-## License
-
-MIT License, Copyright (c) 2026 MMeinhardt1
+MIT, siehe [README](../../README.md#license).

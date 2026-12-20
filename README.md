@@ -2,7 +2,7 @@
 
 # ioBroker.siemens-power
 
-**[Deutsche Version](README.de.md)**
+**[Deutsche Dokumentation](docs/de/README.md)**
 
 ioBroker adapter for Siemens SENTRON 7KT PAC1600 energy meters via Modbus – directly over RS-485, via Modbus TCP, or as RTU frames over TCP (e.g. an ESP32 bridge running `stream_server`).
 
@@ -34,13 +34,13 @@ Other devices of the series (e.g. 7KT1665 for current transformers or the single
 | `Verbrauch`       | import and export today/yesterday, month/previous month, year/previous year; persist across restarts |
 | `info`            | connection, requests, missing answers, cycle duration                                                |
 
-Data point names are in German.
+State IDs are German (e.g. `Spannung.L1_N`), so existing scripts, Node-RED flows and InfluxDB/Grafana queries keep working. The object names are shown in all 11 ioBroker languages.
 
 If an answer is missing, the request is repeated without closing the connection. The adapter only reconnects after 3 unanswered requests in a row.
 
 ## Migration from the ioBroker modbus adapter
 
-`tools/migration_von_modbus.js` (ioBroker JavaScript script) copies the InfluxDB settings, keeping the same aliases, from `modbus.0.holdingRegisters.*` to the new data points. Grafana keeps working unchanged. Run it once with `DRY_RUN = true` first.
+`tools/migrate-from-modbus.js` (ioBroker JavaScript script) copies the InfluxDB settings, keeping the same aliases, from `modbus.0.holdingRegisters.*` to the new data points. Grafana keeps working unchanged. Run it once with `DRY_RUN = true` first.
 
 ## Troubleshooting
 
@@ -60,6 +60,13 @@ iob add siemens-power
 ```
 
 ## Changelog
+
+### **WORK IN PROGRESS**
+
+- Object names (states and folders) are now translated into all 11 ioBroker languages; state IDs are unchanged
+- All code comments and log messages are now in English
+- A repeatedly failing read block is logged as a warning only once, then on debug level until it works again
+- Dev: release-script configuration (`.releaseconfig.json`), `AGENTS.md`, `DEVELOPMENT.md`; German documentation moved to `docs/de/README.md`; migration script renamed to `tools/migrate-from-modbus.js`
 
 ### 0.3.0 (2026-12-19)
 
