@@ -60,8 +60,7 @@ iob add siemens-power
 ```
 
 ## Changelog
-
-### **WORK IN PROGRESS**
+### 0.4.0 (2026-12-20)
 
 - Object names (states and folders) are now translated into all 11 ioBroker languages; state IDs are unchanged
 - All code comments and log messages are now in English
