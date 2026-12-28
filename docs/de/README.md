@@ -54,8 +54,9 @@ Die Datenpunkte unter `info.*` (Anfragen, Timeouts, Wiederholungen, Zyklusdauer,
 
 ```bash
 iob url https://github.com/MMeinhardt1/ioBroker.siemens-power
-iob add siemens-power
 ```
+
+Danach in ioBroker Admin unter Adapter eine Instanz hinzufügen. Der Adapter ist noch nicht im offiziellen ioBroker-Repository gelistet.
 
 ## Lizenz
 

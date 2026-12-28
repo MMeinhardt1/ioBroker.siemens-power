@@ -56,10 +56,16 @@ The states under `info.*` (requests, timeouts, retries, cycle duration, slowest 
 
 ```bash
 iob url https://github.com/MMeinhardt1/ioBroker.siemens-power
-iob add siemens-power
 ```
 
+Then add an instance in ioBroker Admin under Adapters. The adapter is not listed in the official ioBroker repository yet.
+
 ## Changelog
+
+### **WORK IN PROGRESS**
+
+- Docs: installation without `iob add`, the adapter is not in the official repository yet
+
 ### 0.4.1 (2026-12-20)
 
 - Existing objects with the German names of older versions are translated once at start (no need to wait for the next daily or monthly value)
